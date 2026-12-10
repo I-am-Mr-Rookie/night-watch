@@ -8,7 +8,7 @@ impl Drop for Server { fn drop(&mut self) { let _ = self.child.kill(); } }
 async fn server() -> Server {
     let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
     let child = std::process::Command::new(env!("CARGO_BIN_EXE_night-watch"))
-        .env("PORT", port.to_string()).env_remove("NW_FIXTURES").spawn().unwrap();
+        .env("PORT", port.to_string()).env_remove("NW_FIXTURES").env_remove("OPENAI_API_KEY").spawn().unwrap();
     let s = Server { child, base: format!("http://127.0.0.1:{port}") };
     for _ in 0..100 {
         if reqwest::get(format!("{}/health", s.base)).await.is_ok() { return s; }
@@ -18,7 +18,8 @@ async fn server() -> Server {
 }
 
 async fn post_text(s: &Server, body: String) -> (u16, String) {
-    let r = reqwest::Client::new().post(format!("{}/decide", s.base))
+    let client = reqwest::Client::builder().timeout(Duration::from_secs(8)).build().unwrap();
+    let r = client.post(format!("{}/decide", s.base))
         .header("content-type", "application/json").body(body).send().await.unwrap();
     (r.status().as_u16(), r.text().await.unwrap())
 }
@@ -102,7 +103,6 @@ async fn validation_codes() {
 }
 
 #[tokio::test]
-#[ignore = "needs R3b Night::has_account (stub returns true)"]
 async fn unknown_account() {
     let s = server().await;
     post(&s, &start("UA", 1500, empty_rules())).await;
@@ -116,13 +116,26 @@ async fn unknown_account() {
 }
 
 #[tokio::test]
+async fn extra_config_field_cannot_shadow_accounts() {
+    let s = server().await;
+    let mut st = start("EXTRA", 1500, empty_rules());
+    st["config"]["config"] = json!({"accounts": [], "hold_capacity_per_hour": 0});
+    assert_eq!(post(&s, &st).await, (200, ack()));
+    let (status, body) = post(&s, &transfer("EXTRA", 2)).await;
+    assert_eq!((status, &body["balance_after"]), (200, &json!(65000)));
+}
+
+#[tokio::test]
 async fn duplicates_mismatch_and_compile_failure() {
     let s = server().await;
     let bad_rules = json!({"version": "R-1", "default": {"decision": "HOLD", "reason": "NONE"},
         "rules": [{"id": "R-1", "priority": 1, "enabled": true, "text": "no fixture for this text"}]});
     let st = start("D", 1500, bad_rules.clone());
-    assert_eq!(post(&s, &st).await, (422, error("COMPILATION_FAILED")));
-    assert_eq!(post(&s, &st).await, (422, error("COMPILATION_FAILED"))); // duplicate gets the same 422
+    let failed = post_text(&s, st.to_string()).await;
+    assert_eq!(failed, (422, r#"{"error":"COMPILATION_FAILED"}"#.into()));
+    let mut st_dup = st;
+    st_dup["received_at"] = json!("2026-12-10T23:59:59+06:00");
+    assert_eq!(post_text(&s, st_dup.to_string()).await, failed);
     let first = post_text(&s, login("D", 2).to_string()).await;
     assert_eq!(serde_json::from_str::<Value>(&first.1).unwrap(), ack());
     let mut dup = login("D", 2);
@@ -131,10 +144,54 @@ async fn duplicates_mismatch_and_compile_failure() {
     let mut other = login("D", 2);
     other["geo"] = json!("Khulna");
     assert_eq!(post(&s, &other).await, (409, error("PAYLOAD_MISMATCH")));
-    let ru = |seq, rules| json!({"session_id": "D", "seq": seq, "type": "RULES_UPDATE",
-        "ts": "2026-12-10T23:50:00+06:00", "received_at": "2026-12-10T23:50:00+06:00", "rules": rules});
-    assert_eq!(post(&s, &ru(3, bad_rules)).await, (422, error("COMPILATION_FAILED")));
-    assert_eq!(post(&s, &ru(4, empty_rules())).await, (200, ack()));
+    let (status, body) = post(&s, &transfer("D", 3)).await;
+    assert_eq!((status, &body["decision"], &body["balance_after"]), (200, &json!("HOLD"), &json!(65000)));
+    assert_eq!(post(&s, &update("D", 4, empty_rules())).await, (200, ack()));
+    assert_eq!(post(&s, &update("D", 5, bad_rules)).await, (422, error("COMPILATION_FAILED")));
+    let (status, body) = post(&s, &transfer("D", 6)).await;
+    assert_eq!((status, &body["decision"], &body["balance_after"]), (200, &json!("APPROVE"), &json!(50000)));
+}
+
+fn update(sid: &str, seq: u64, rules: Value) -> Value {
+    json!({"session_id": sid, "seq": seq, "type": "RULES_UPDATE",
+        "ts": "2026-12-10T23:02:00+06:00", "received_at": "2026-12-10T23:03:00+06:00", "rules": rules})
+}
+
+#[tokio::test]
+async fn update_with_missing_predecessor_and_twenty_queued_events() {
+    let s = std::sync::Arc::new(server().await);
+    assert_eq!(post(&s, &start("BURST", 1500, empty_rules())).await, (200, ack()));
+    let mut rules = empty_rules();
+    rules["default"]["decision"] = json!("DECLINE");
+    let update_event = update("BURST", 3, rules);
+    let mut sent = vec![];
+    for ev in std::iter::once(update_event).chain((4..24).map(|seq| transfer("BURST", seq))) {
+        let s = s.clone();
+        sent.push(tokio::spawn(async move {
+            let t0 = Instant::now();
+            let reply = post(&s, &ev).await;
+            assert!(t0.elapsed() < Duration::from_secs(8), "seq {}: {:?}", ev["seq"], t0.elapsed());
+            reply
+        }));
+        if sent.len() == 1 {
+            tokio::time::sleep(Duration::from_millis(60)).await;
+            assert!(!sent[0].is_finished(), "seq 3 must wait for missing seq 2");
+        }
+    }
+    for (i, response) in sent.into_iter().enumerate() {
+        let (status, body) = response.await.unwrap();
+        assert_eq!(status, 200);
+        assert_eq!(body["decision"], if i == 0 { "ACK" } else { "DECLINE" });
+    }
+    assert_eq!(post(&s, &login("BURST", 2)).await, (409, error("STALE_SEQ")));
+}
+
+#[tokio::test]
+async fn no_wait_gap_skips_directly_to_next_buffered_event() {
+    let s = server().await;
+    assert_eq!(post(&s, &start("JUMP", 0, empty_rules())).await, (200, ack()));
+    assert_eq!(post(&s, &transfer("JUMP", 1_000_000)).await.0, 200);
+    assert_eq!(post(&s, &login("JUMP", 2)).await, (409, error("STALE_SEQ")));
 }
 
 #[tokio::test]

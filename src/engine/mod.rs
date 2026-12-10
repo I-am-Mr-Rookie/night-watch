@@ -51,13 +51,11 @@ fn resp(decision: &str, reasons: Vec<String>, matched: Vec<String>, actions: Vec
 
 impl Night {
     pub fn new(config: &Value) -> Night {
-        // accept the config object or (defensively) the whole SESSION_START event
-        let c = if config.get("config").is_some() { &config["config"] } else { config };
-        let balances = c["accounts"].as_array().map(|a| a.iter()
+        let balances = config["accounts"].as_array().map(|a| a.iter()
             .filter_map(|x| Some((x["account_id"].as_str()?.to_string(), x["balance"].as_i64()?))).collect())
             .unwrap_or_default();
         Night { ruleset: None, balances, frozen: HashSet::new(), holds: HashMap::new(), fraud_payees: HashSet::new(),
-                hold_used: HashMap::new(), capacity: c["hold_capacity_per_hour"].as_i64().unwrap_or(0), history: vec![] }
+                hold_used: HashMap::new(), capacity: config["hold_capacity_per_hour"].as_i64().unwrap_or(0), history: vec![] }
     }
     pub fn set_ruleset(&mut self, mut rs: Ruleset) { rs.sort(); self.ruleset = Some(rs); }
     pub fn has_account(&self, id: &str) -> bool { self.balances.contains_key(id) }

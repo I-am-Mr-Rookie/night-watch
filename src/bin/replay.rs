@@ -6,7 +6,7 @@
 //! concurrently in waves[block].order, staggered by waves[block].stagger_ms (default 50, grader max 100).
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 #[derive(Default, Clone, Copy)]
 struct Tally { ok: usize, total: usize }
@@ -23,6 +23,7 @@ async fn main() {
     for path in &args[1..] {
         let night: Value = serde_json::from_str(&std::fs::read_to_string(path).expect("read night")).expect("night json");
         let mut nt = Tally::default();
+        let mut latencies = vec![];
         let ds = night["deliveries"].as_array().expect("deliveries");
         let mut i = 0;
         while i < ds.len() {
@@ -42,16 +43,25 @@ async fn main() {
                 };
                 handles.push(tokio::spawn(async move {
                     tokio::time::sleep(Duration::from_millis(wait)).await;
-                    let r = c.post(url).header("content-type", "application/json").body(body).send().await;
+                    let request = c.post(url).header("content-type", "application/json").body(body);
+                    let sent = Instant::now();
+                    let r = request.send().await;
                     let got = match r {
-                        Ok(r) => { let s = r.status().as_u16(); (s, r.text().await.unwrap_or_default()) }
+                        Ok(r) => {
+                            let status = r.status().as_u16();
+                            match r.text().await {
+                                Ok(body) => (status, body),
+                                Err(e) => (0, format!("body read error (HTTP {status}): {e}")),
+                            }
+                        }
                         Err(e) => (0, format!("transport error: {e}")),
                     };
-                    (d, got)
+                    (d, got, sent.elapsed())
                 }));
             }
             for h in handles {
-                let (d, (status, text)) = h.await.unwrap();
+                let (d, (status, text), elapsed) = h.await.unwrap();
+                latencies.push(elapsed);
                 let dim = d["dim"].as_str().or(night["dim"].as_str()).unwrap_or("unlabeled").to_string();
                 let seq = d["event"]["seq"].clone();
                 let diffs = compare(&d, status, &text);
@@ -66,10 +76,28 @@ async fn main() {
             i = j;
         }
         println!("{} ({}): {}/{} checks", path, night["night"].as_str().unwrap_or("?"), nt.ok, nt.total);
+        latencies.sort_unstable();
+        if !latencies.is_empty() {
+            println!("  latency n={} p50={:.2} ms p95={:.2} ms max={:.2} ms", latencies.len(),
+                percentile_ms(&latencies, 50), percentile_ms(&latencies, 95), percentile_ms(&latencies, 100));
+        }
     }
     println!("--- per dimension ---");
     for (d, t) in &dims { println!("{d:<14} {}/{}", t.ok, t.total); }
     if failed { std::process::exit(1); }
+}
+
+fn percentile_ms(sorted: &[Duration], p: usize) -> f64 {
+    sorted[(sorted.len() * p).div_ceil(100) - 1].as_secs_f64() * 1000.0
+}
+
+#[cfg(test)]
+#[test]
+fn latency_uses_nearest_rank() {
+    let sorted: Vec<_> = (1..=20).map(Duration::from_millis).collect();
+    assert_eq!(percentile_ms(&sorted, 50), 10.0);
+    assert_eq!(percentile_ms(&sorted, 95), 19.0);
+    assert_eq!(percentile_ms(&sorted[..1], 100), 1.0);
 }
 
 /// Send order inside an ooo wave: waves[block].order lists seqs; each entry takes the next unsent delivery of that seq.
