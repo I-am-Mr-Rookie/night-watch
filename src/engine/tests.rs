@@ -185,7 +185,7 @@ fn combine_most_severe_and_disabled() {
     n.set_ruleset(rs(vec![b, a, c]));
     let r = n.process(&tr(1, "23:00:00", 10, "X-1"));
     assert_eq!((r["decision"].clone(), r["reason_codes"].clone(), r["matched_rules"].clone(), r["actions"].clone()),
-               (json!("DECLINE"), json!(["MULE_ACTIVITY", "CARD_TESTING"]), json!(["A", "B"]), json!([])));
+               (json!("DECLINE"), json!(["CARD_TESTING"]), json!(["A", "B"]), json!([])));
     assert!(r["facts"].get("account.balance").is_none()); // disabled rule's fact not echoed
 }
 

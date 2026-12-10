@@ -57,14 +57,14 @@ pub fn leaf(f: Option<&Value>, op: Op, v: &Value) -> bool {
     }
 }
 
-/// ASSUMPTION (spec silent, R1a researching): most severe matched decision wins (DECLINE > HOLD > APPROVE);
-/// reasons = matched rules' reasons in evaluation order, de-duplicated, NONE dropped unless it is the only one.
+/// Organizer clarification (10 Dec): strictest matched decision wins (DECLINE > HOLD > APPROVE);
+/// reasons = only rules whose decision is the winning one, in evaluation order, de-duplicated, NONE dropped unless alone.
 pub fn combine(matched: &[&Rule], default: &Default) -> (String, Vec<String>) {
     if matched.is_empty() { return (default.decision.clone(), vec![default.reason.clone()]); }
     let sev = |d: &str| match d { "DECLINE" => 2, "HOLD" => 1, _ => 0 };
     let decision = matched.iter().map(|r| r.then.decision.clone()).max_by_key(|d| sev(d)).unwrap();
     let mut reasons: Vec<String> = vec![];
-    for r in matched {
+    for r in matched.iter().filter(|r| r.then.decision == decision) {
         if r.then.reason != "NONE" && !reasons.contains(&r.then.reason) { reasons.push(r.then.reason.clone()); }
     }
     if reasons.is_empty() { reasons.push("NONE".into()); }
