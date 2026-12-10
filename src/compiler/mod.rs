@@ -28,7 +28,12 @@ pub async fn compile(rules_json: &Value) -> Result<Ruleset, ()> {
     let rules = rules_json["rules"].as_array().ok_or(())?;
     let texts: Vec<&str> = rules.iter().map(|r| r["text"].as_str().ok_or(())).collect::<Result<_, _>>()?;
     let mut got: Vec<Option<Compiled>> = texts.iter().map(|t| cache_get(t).or_else(|| deterministic(t))).collect();
-    let pending: Vec<usize> = (0..texts.len()).filter(|&i| got[i].is_none()).collect();
+    let mut pending: Vec<usize> = (0..texts.len()).filter(|&i| got[i].is_none()).collect();
+    if decision_on() && !pending.is_empty() {
+        let hs: Vec<_> = pending.iter().map(|&i| tokio::spawn(decision(texts[i].to_string()))).collect();
+        for (h, &i) in hs.into_iter().zip(&pending) { got[i] = h.await.ok().flatten(); }
+        pending.retain(|&i| got[i].is_none());
+    }
     if !pending.is_empty() {
         let ask: Vec<&str> = pending.iter().map(|&i| texts[i]).collect();
         let ans = openai(&ask, t0 + DEADLINE).await;
@@ -67,6 +72,57 @@ fn cache() -> &'static Mutex<HashMap<String, Compiled>> {
 }
 fn cache_get(t: &str) -> Option<Compiled> { cache().lock().ok()?.get(t).cloned() }
 fn cache_put(t: &str, c: &Compiled) { if let Ok(mut m) = cache().lock() { m.insert(t.into(), c.clone()); } }
+
+// ---------------- decision tier (NW_DECISION=1, OpenRouter liquid/d1.3-ultra) ----------------
+
+static DECIDED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static DECISION_NANO_USD: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// [rules resolved by the decision tier, cost in nano-USD].
+pub fn decision_stats() -> [u64; 2] { [&DECIDED, &DECISION_NANO_USD].map(|a| a.load(std::sync::atomic::Ordering::Relaxed)) }
+pub fn decision_on() -> bool { std::env::var("NW_DECISION").as_deref() == Ok("1") }
+
+/// Closed-list choices (shape, fact, op) with probability >= NW_DECISION_P (default 0.9); value and outcome come
+/// from the text deterministically; result must pass validate + grounded. Anything else: None (OpenAI tier).
+/// shortcut: single-leaf rules with exactly one integer in the text only; widen after dev eval if it pays off.
+pub async fn decision(text: String) -> Option<Compiled> {
+    use std::sync::atomic::Ordering::Relaxed;
+    if !decision_on() { return None; }
+    let (then, stop) = outcome(&text)?;
+    let nums: Vec<i64> = text.split_whitespace()
+        .filter_map(|w| w.trim_matches(|c: char| !c.is_ascii_digit()).replace(',', "").parse().ok()).collect();
+    let [n] = nums[..] else { return None };
+    let min: f64 = std::env::var("NW_DECISION_P").ok().and_then(|p| p.parse().ok()).unwrap_or(0.9);
+    let key = std::env::var("OPENROUTER_API_KEY").ok()?;
+    let mut facts = all_facts();
+    facts.push(UNDEFINED.into());
+    let crit: serde_json::Map<String, Value> = facts.iter().enumerate().map(|(i, f)| (format!("k{i}"), json!(f))).collect();
+    let body = json!({"model": "liquid/d1.3-ultra", "state": {"rule_text": text}, "questions": {
+        "shape": {"type": "choice", "instructions": "How many comparisons does the rule's condition contain? Ignore the outcome (decision, reason, freeze, stop).",
+            "criteria": {"one": "exactly one comparison of one field against one number",
+                         "many": "two or more comparisons, a list of values, a text value, or a missing/null test"}},
+        "fact": {"type": "choice", "instructions": "Which data field does the rule condition test? Options are field keys of a fraud-rules engine.", "criteria": crit},
+        "op": {"type": "choice", "instructions": "Which comparison does the condition use?",
+            "criteria": {"eq": "equal to / exactly", "neq": "not equal to / other than", "gt": "more than", "gte": "at least / or more",
+                         "lt": "less than", "lte": "no more than / or less"}}}});
+    let resp = client().post("https://openrouter.ai/api/alpha/decisions").bearer_auth(key)
+        .timeout(Duration::from_millis(1500)).json(&body).send().await;
+    let v: Value = match resp {
+        Ok(r) if r.status().is_success() => r.json().await.ok()?,
+        Ok(r) => { eprintln!("compiler: decision HTTP {}", r.status()); return None; }
+        Err(e) => { eprintln!("compiler: decision error: {e}"); return None; }
+    };
+    DECISION_NANO_USD.fetch_add((v["usage"]["cost"].as_f64().unwrap_or(0.0) * 1e9) as u64, Relaxed);
+    let pick = |q: &str| -> Option<String> {
+        let a = &v["answers"][q];
+        let c = a["choice"].as_str()?;
+        (a["probabilities"][c].as_f64()? >= min).then(|| c.to_string())
+    };
+    if pick("shape")? != "one" { return None; }
+    let fact = facts.get(pick("fact")?.strip_prefix('k')?.parse::<usize>().ok()?)?.clone();
+    let op: Op = serde_json::from_value(json!(pick("op")?)).ok()?;
+    let c = Compiled { when: Cond::Leaf { fact, op, value: json!(n) }, then, stop };
+    (validate(&c) && grounded(&c.when, &text)).then(|| { DECIDED.fetch_add(1, Relaxed); c })
+}
 
 /// {"when","then","stop"} -> validated Compiled.
 pub fn from_json(v: &Value) -> Option<Compiled> {

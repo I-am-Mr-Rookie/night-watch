@@ -93,6 +93,7 @@ async fn eval(held: bool) {
         let hs: Vec<_> = chunk.iter().map(|c| { let (t, e) = (c.1.clone(), c.2.clone()); tokio::spawn(async move {
             if let Some(d) = compiler::deterministic(&t) { return (Some(d), true, Duration::ZERO, e, None); }
             let s = Instant::now();
+            if let Some(d) = compiler::decision(t.clone()).await { return (Some(d), false, s.elapsed(), e, None); }
             let dl = s + Duration::from_millis(5500);
             let t2 = t.clone();
             let h = tokio::spawn(async move { let s = Instant::now(); let r = compiler::high(t2).await; (r, s.elapsed()) });
@@ -128,6 +129,8 @@ async fn eval(held: bool) {
         hlat.len(), px[0], pw[0], pu[0], px[1], pw[1], pu[1], px[2], pw[2], pu[2]);
     println!("combined per-rule latency p50 {:?} p95 {:?} max {:?} | high p50 {:?} p95 {:?} max {:?} | tokens in {i} (cached {ci}) out {o}",
         pct(50), pct(95), pct(100), hp(50), hp(95), hp(100));
+    let [dn, dc] = compiler::decision_stats();
+    println!("decision tier (NW_DECISION={:?}): {dn} rules resolved, cost ${:.6}", std::env::var("NW_DECISION").ok(), dc as f64 / 1e9);
 }
 #[tokio::test(flavor = "multi_thread")]
 async fn openai_tier_held_out() { eval(true).await }
