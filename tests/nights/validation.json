@@ -1,0 +1,731 @@
+{
+ "night": "T-VALIDATION",
+ "dim": "validation",
+ "waves": [],
+ "deliveries": [
+  {
+   "event": {
+    "session_id": "V1",
+    "seq": 1,
+    "type": "SESSION_START",
+    "ts": "2026-12-10T22:00:00+06:00",
+    "received_at": "2026-12-10T22:00:00+06:00",
+    "config": {
+     "night_start": "2026-12-10T22:00:00+06:00",
+     "night_end": "2026-12-11T04:00:00+06:00",
+     "hold_capacity_per_hour": 100,
+     "gap_timeout_ms": 1500,
+     "accounts": [
+      {
+       "account_id": "A-1",
+       "customer_id": "C-1",
+       "balance": 10000
+      }
+     ],
+     "rules": {
+      "version": "V-1",
+      "default": {
+       "decision": "APPROVE",
+       "reason": "NONE"
+      },
+      "rules": []
+     }
+    }
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "raw": "{\"session_id\": \"V1\", \"seq\": 2,",
+   "wave": "seq",
+   "status": 400,
+   "body": {
+    "error": "MALFORMED_JSON"
+   },
+   "note": "truncated JSON"
+  },
+  {
+   "raw": "[1,2,3]",
+   "wave": "seq",
+   "status": 400,
+   "body": {
+    "error": "MALFORMED_JSON"
+   },
+   "note": "JSON but not an object"
+  },
+  {
+   "event": {
+    "session_id": "V1",
+    "seq": 2,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:01:00+06:00",
+    "received_at": "2026-12-10T22:01:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    },
+    "memo": "x"
+   },
+   "wave": "seq",
+   "status": 400,
+   "body": {
+    "error": "MISSING_FIELD"
+   }
+  },
+  {
+   "event": {
+    "session_id": "V1",
+    "seq": 2,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:01:00+06:00",
+    "received_at": "2026-12-10T22:01:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": null,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    },
+    "memo": "x"
+   },
+   "wave": "seq",
+   "status": 400,
+   "body": {
+    "error": "MISSING_FIELD"
+   }
+  },
+  {
+   "event": {
+    "session_id": "V1",
+    "seq": 2,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:01:00+06:00",
+    "received_at": "2026-12-10T22:01:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 1000,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders"
+    },
+    "memo": "x"
+   },
+   "wave": "seq",
+   "status": 400,
+   "body": {
+    "error": "MISSING_FIELD"
+   },
+   "note": "first_seen key itself is required"
+  },
+  {
+   "event": {
+    "session_id": "V1",
+    "seq": 2,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:01:00+06:00",
+    "received_at": "2026-12-10T22:01:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000
+    },
+    "account_id": "A-1",
+    "amount": 1000,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    },
+    "memo": "x"
+   },
+   "wave": "seq",
+   "status": 400,
+   "body": {
+    "error": "MISSING_FIELD"
+   },
+   "note": "customer block field; AMBIGUOUS A4 (nested required fields)",
+   "ambiguous": "A4"
+  },
+  {
+   "event": {
+    "session_id": "V1",
+    "seq": 2,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:01:00+06:00",
+    "received_at": "2026-12-10T22:01:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 0,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    },
+    "memo": "x"
+   },
+   "wave": "seq",
+   "status": 400,
+   "body": {
+    "error": "INVALID_FIELD"
+   }
+  },
+  {
+   "event": {
+    "session_id": "V1",
+    "seq": 2,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:01:00+06:00",
+    "received_at": "2026-12-10T22:01:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": -5,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    },
+    "memo": "x"
+   },
+   "wave": "seq",
+   "status": 400,
+   "body": {
+    "error": "INVALID_FIELD"
+   }
+  },
+  {
+   "event": {
+    "session_id": "V1",
+    "seq": 2,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:01:00+06:00",
+    "received_at": "2026-12-10T22:01:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 10.5,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    },
+    "memo": "x"
+   },
+   "wave": "seq",
+   "status": 400,
+   "body": {
+    "error": "INVALID_FIELD"
+   }
+  },
+  {
+   "event": {
+    "session_id": "V1",
+    "seq": 2,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:01:00+06:00",
+    "received_at": "2026-12-10T22:01:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": "1000",
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    },
+    "memo": "x"
+   },
+   "wave": "seq",
+   "status": 400,
+   "body": {
+    "error": "INVALID_FIELD"
+   }
+  },
+  {
+   "event": {
+    "session_id": "V1",
+    "seq": 2,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:01:00+06:00",
+    "received_at": "2026-12-10T22:01:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 1000,
+    "rail": "SWIFT",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    },
+    "memo": "x"
+   },
+   "wave": "seq",
+   "status": 400,
+   "body": {
+    "error": "INVALID_FIELD"
+   }
+  },
+  {
+   "event": {
+    "session_id": "V1",
+    "seq": 2,
+    "type": "TRANSFER",
+    "ts": "2026-12-10 22:01:00",
+    "received_at": "2026-12-10T22:01:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 1000,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    },
+    "memo": "x"
+   },
+   "wave": "seq",
+   "status": 400,
+   "body": {
+    "error": "INVALID_FIELD"
+   }
+  },
+  {
+   "event": {
+    "session_id": "V1",
+    "seq": 2,
+    "type": "WIRE",
+    "ts": "2026-12-10T22:01:00+06:00",
+    "received_at": "2026-12-10T22:01:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 1000,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    },
+    "memo": "x"
+   },
+   "wave": "seq",
+   "status": 400,
+   "body": {
+    "error": "UNKNOWN_TYPE"
+   }
+  },
+  {
+   "event": {
+    "session_id": "V1",
+    "seq": 2,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:01:00+06:00",
+    "received_at": "2026-12-10T22:01:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-999",
+    "amount": 1000,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    },
+    "memo": "x"
+   },
+   "wave": "seq",
+   "status": 400,
+   "body": {
+    "error": "UNKNOWN_ACCOUNT"
+   }
+  },
+  {
+   "event": {
+    "session_id": "V1",
+    "seq": 2,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:01:00+06:00",
+    "received_at": "2026-12-10T22:01:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 1000,
+    "rail": "INTERNAL",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "A-998",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    },
+    "memo": "x"
+   },
+   "wave": "seq",
+   "status": 400,
+   "body": {
+    "error": "UNKNOWN_ACCOUNT"
+   }
+  },
+  {
+   "event": {
+    "session_id": "V1-NOSTART",
+    "seq": 2,
+    "type": "LOGIN",
+    "ts": "2026-12-10T22:01:00+06:00",
+    "received_at": "2026-12-10T22:01:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "success": true
+   },
+   "wave": "seq",
+   "status": 400,
+   "body": {
+    "error": "UNKNOWN_SESSION"
+   }
+  },
+  {
+   "event": {
+    "session_id": "V1",
+    "seq": 2,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:01:00+06:00",
+    "received_at": "2026-12-10T22:01:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 1000,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    },
+    "memo": null
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 9000,
+    "facts": {}
+   },
+   "note": "memo null is allowed; first valid seq 2"
+  },
+  {
+   "event": {
+    "session_id": "V1",
+    "seq": 2,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:01:00+06:00",
+    "received_at": "2026-12-10T22:01:05+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 1000,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    },
+    "memo": null
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 9000,
+    "facts": {}
+   },
+   "dim": "idempotency",
+   "note": "duplicate, other received_at",
+   "ambiguous": "A2"
+  },
+  {
+   "event": {
+    "session_id": "V1",
+    "seq": 2,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:01:00+06:00",
+    "received_at": "2026-12-10T22:01:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 2000,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    },
+    "memo": null
+   },
+   "wave": "seq",
+   "status": 409,
+   "body": {
+    "error": "PAYLOAD_MISMATCH"
+   },
+   "dim": "idempotency"
+  },
+  {
+   "event": {
+    "session_id": "V1",
+    "seq": 3,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:02:00+06:00",
+    "received_at": "2026-12-10T22:02:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 500,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    }
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 8500,
+    "facts": {}
+   },
+   "note": "memo absent is allowed"
+  },
+  {
+   "event": {
+    "session_id": "V1",
+    "seq": 4,
+    "type": "SESSION_END",
+    "ts": "2026-12-10T22:03:00+06:00",
+    "received_at": "2026-12-10T22:03:00+06:00"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  }
+ ]
+}

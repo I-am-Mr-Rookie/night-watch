@@ -1,0 +1,1037 @@
+{
+ "night": "T-RULES",
+ "dim": "rule_engine",
+ "waves": [],
+ "deliveries": [
+  {
+   "event": {
+    "session_id": "E1",
+    "seq": 1,
+    "type": "SESSION_START",
+    "ts": "2026-12-10T22:00:00+06:00",
+    "received_at": "2026-12-10T22:00:00+06:00",
+    "config": {
+     "night_start": "2026-12-10T22:00:00+06:00",
+     "night_end": "2026-12-11T04:00:00+06:00",
+     "hold_capacity_per_hour": 100,
+     "gap_timeout_ms": 1500,
+     "accounts": [
+      {
+       "account_id": "A-1",
+       "customer_id": "C-1",
+       "balance": 1000000
+      }
+     ],
+     "rules": {
+      "version": "E-1",
+      "default": {
+       "decision": "APPROVE",
+       "reason": "NONE"
+      },
+      "rules": [
+       {
+        "id": "R-01",
+        "priority": 10,
+        "enabled": true,
+        "text": "If the amount equals 1001 Taka and it is sent by NPSB or RTGS (the rail is one of \"NPSB\", \"RTGS\"), decline it as an account takeover, and don't check any further rules."
+       },
+       {
+        "id": "R-02",
+        "priority": 20,
+        "enabled": true,
+        "text": "When the amount equals 1002 Taka and the memo contains any of these, ignoring case: \"\u09aa\u09cd\u09b0\u09be\u0987\u099c\", \"LOTTERY\", \"CAF\u00c9\", hold it for the analysts as a social engineering scam, and keep checking the rest."
+       },
+       {
+        "id": "R-03",
+        "priority": 30,
+        "enabled": true,
+        "text": "If the amount equals 1003 Taka and it is not the case that the memo is something other than \"x\", hold it for the analysts as a social engineering scam, and keep checking the rest."
+       },
+       {
+        "id": "R-Z",
+        "priority": 40,
+        "enabled": true,
+        "text": "Hold it for the analysts as an account takeover when the amount equals 1004 Taka, and keep checking the rest."
+       },
+       {
+        "id": "R-B",
+        "priority": 40,
+        "enabled": true,
+        "text": "Hold it for the analysts as a dormant reactivation when the amount equals 1004 Taka, and keep checking the rest."
+       },
+       {
+        "id": "R-05",
+        "priority": 50,
+        "enabled": true,
+        "text": "If the amount equals 1005 Taka and whether the payee is new equals the number 1, decline it as an account takeover, and keep checking the rest."
+       },
+       {
+        "id": "R-06",
+        "priority": 50,
+        "enabled": true,
+        "text": "If the amount equals 1006 Taka and any one of an empty list of conditions is met, which is never true, decline it as an account takeover, and keep checking the rest."
+       },
+       {
+        "id": "R-07",
+        "priority": 50,
+        "enabled": true,
+        "text": "If the amount equals 1007 Taka and all of an empty list of conditions are met, which is always true, hold it for the analysts as card testing, and keep checking the rest."
+       },
+       {
+        "id": "R-08",
+        "priority": 50,
+        "enabled": true,
+        "text": "If the amount equals 1008 Taka and the rail is none of an empty list of values, which is always true, hold it for the analysts as mule activity, and keep checking the rest."
+       },
+       {
+        "id": "R-09",
+        "priority": 50,
+        "enabled": false,
+        "text": "If the amount equals 1009 Taka and the account made 0 or more outgoing payments (transfers, MFS cash-outs, card payments or bill payments) in the 10 minutes before this one, decline it as an account takeover, and keep checking the rest."
+       },
+       {
+        "id": "R-10",
+        "priority": 60,
+        "enabled": true,
+        "text": "Hold it for the analysts as an account takeover if the amount equals 1010 Taka, and don't check any further rules."
+       },
+       {
+        "id": "R-11",
+        "priority": 70,
+        "enabled": true,
+        "text": "Decline it as an account takeover and freeze the account if the amount equals 1010 Taka, and keep checking the rest."
+       },
+       {
+        "id": "R-12",
+        "priority": 80,
+        "enabled": true,
+        "text": "If the amount equals 1012 Taka and the amount contains any of these, ignoring case: \"1\", decline it as card testing, and keep checking the rest."
+       },
+       {
+        "id": "R-13",
+        "priority": 80,
+        "enabled": true,
+        "text": "If the amount equals 1013 Taka and the memo contains any of these, ignoring case: \"\", hold it for the analysts as card testing, and keep checking the rest."
+       },
+       {
+        "id": "R-14",
+        "priority": 80,
+        "enabled": true,
+        "text": "If all of these: the amount equals 1014 Taka, the Dhaka hour of the payment is more than 21, the Dhaka hour of the payment is 22 or less, the place of the event is not equal to \"Rajshahi\", and the amount is less than 1015 Taka, then hold it for the analysts as a dormant reactivation, and keep checking the rest."
+       },
+       {
+        "id": "R-15",
+        "priority": 80,
+        "enabled": true,
+        "text": "If the amount equals 1015 Taka and the memo is missing or null, hold it for the analysts as mule activity, and keep checking the rest."
+       },
+       {
+        "id": "R-16",
+        "priority": 80,
+        "enabled": true,
+        "text": "For elderly customers aged 60 or more (the age band is one of \"60+\") sending exactly 1016 Taka, hold it for the analysts as a social engineering scam, and keep checking the rest."
+       },
+       {
+        "id": "R-17",
+        "priority": 80,
+        "enabled": true,
+        "text": "If the amount equals 1017 Taka and the place of the event equals \"dhaka\", decline it as an account takeover, and keep checking the rest."
+       },
+       {
+        "id": "R-18",
+        "priority": 80,
+        "enabled": true,
+        "text": "If the amount equals 1018 Taka and the amount is one of the string \"1018\", 1018, hold it for the analysts as an account takeover, and keep checking the rest."
+       }
+      ]
+     }
+    }
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "E1",
+    "seq": 2,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:02:00+06:00",
+    "received_at": "2026-12-10T22:02:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "ELDERLY",
+     "age_band": "60+",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 1001,
+    "rail": "RTGS",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    },
+    "memo": "x"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "DECLINE",
+    "reason_codes": [
+     "ACCOUNT_TAKEOVER"
+    ],
+    "matched_rules": [
+     "R-01"
+    ],
+    "actions": [],
+    "balance_after": 1000000,
+    "facts": {
+     "txn.hour": 22,
+     "counterparty.is_new": false
+    }
+   },
+   "note": "eq + in; DECLINE without freeze -> actions []"
+  },
+  {
+   "event": {
+    "session_id": "E1",
+    "seq": 3,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:03:00+06:00",
+    "received_at": "2026-12-10T22:03:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "ELDERLY",
+     "age_band": "60+",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 1002,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    },
+    "memo": "pay at cafe\u0301"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "HOLD",
+    "reason_codes": [
+     "SOCIAL_ENGINEERING_SCAM"
+    ],
+    "matched_rules": [
+     "R-02"
+    ],
+    "actions": [],
+    "balance_after": 998998,
+    "facts": {
+     "txn.hour": 22,
+     "counterparty.is_new": false
+    }
+   },
+   "note": "contains_any after NFC (decomposed e + U+0301) + lowercase"
+  },
+  {
+   "event": {
+    "session_id": "E1",
+    "seq": 4,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:04:00+06:00",
+    "received_at": "2026-12-10T22:04:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "ELDERLY",
+     "age_band": "60+",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 1002,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    },
+    "memo": "LoTtErY win"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "HOLD",
+    "reason_codes": [
+     "SOCIAL_ENGINEERING_SCAM"
+    ],
+    "matched_rules": [
+     "R-02"
+    ],
+    "actions": [],
+    "balance_after": 997996,
+    "facts": {
+     "txn.hour": 22,
+     "counterparty.is_new": false
+    }
+   },
+   "note": "contains_any lowercase"
+  },
+  {
+   "event": {
+    "session_id": "E1",
+    "seq": 5,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:05:00+06:00",
+    "received_at": "2026-12-10T22:05:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "ELDERLY",
+     "age_band": "60+",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 1003,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    }
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "HOLD",
+    "reason_codes": [
+     "SOCIAL_ENGINEERING_SCAM"
+    ],
+    "matched_rules": [
+     "R-03"
+    ],
+    "actions": [],
+    "balance_after": 996993,
+    "facts": {
+     "txn.hour": 22,
+     "counterparty.is_new": false
+    }
+   },
+   "note": "memo absent: neq false, not -> true"
+  },
+  {
+   "event": {
+    "session_id": "E1",
+    "seq": 6,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:06:00+06:00",
+    "received_at": "2026-12-10T22:06:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "ELDERLY",
+     "age_band": "60+",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 1004,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    },
+    "memo": "x"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "HOLD",
+    "reason_codes": [
+     "DORMANT_REACTIVATION",
+     "ACCOUNT_TAKEOVER"
+    ],
+    "matched_rules": [
+     "R-B",
+     "R-Z"
+    ],
+    "actions": [],
+    "balance_after": 995989,
+    "facts": {
+     "txn.hour": 22,
+     "counterparty.is_new": false
+    }
+   },
+   "note": "priority tie -> id order; two matched reasons",
+   "ambiguous": "A1"
+  },
+  {
+   "event": {
+    "session_id": "E1",
+    "seq": 7,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:07:00+06:00",
+    "received_at": "2026-12-10T22:07:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "ELDERLY",
+     "age_band": "60+",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 1005,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    },
+    "memo": "x"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 994984,
+    "facts": {
+     "txn.hour": 22,
+     "counterparty.is_new": false
+    }
+   },
+   "note": "bool vs number 1: strict types"
+  },
+  {
+   "event": {
+    "session_id": "E1",
+    "seq": 8,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:08:00+06:00",
+    "received_at": "2026-12-10T22:08:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "ELDERLY",
+     "age_band": "60+",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 1006,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    },
+    "memo": "x"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 993978,
+    "facts": {
+     "txn.hour": 22,
+     "counterparty.is_new": false
+    }
+   },
+   "note": "empty any is false"
+  },
+  {
+   "event": {
+    "session_id": "E1",
+    "seq": 9,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:09:00+06:00",
+    "received_at": "2026-12-10T22:09:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "ELDERLY",
+     "age_band": "60+",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 1007,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    },
+    "memo": "x"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "HOLD",
+    "reason_codes": [
+     "CARD_TESTING"
+    ],
+    "matched_rules": [
+     "R-07"
+    ],
+    "actions": [],
+    "balance_after": 992971,
+    "facts": {
+     "txn.hour": 22,
+     "counterparty.is_new": false
+    }
+   },
+   "note": "empty all is true"
+  },
+  {
+   "event": {
+    "session_id": "E1",
+    "seq": 10,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:10:00+06:00",
+    "received_at": "2026-12-10T22:10:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "ELDERLY",
+     "age_band": "60+",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 1008,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    },
+    "memo": "x"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "HOLD",
+    "reason_codes": [
+     "MULE_ACTIVITY"
+    ],
+    "matched_rules": [
+     "R-08"
+    ],
+    "actions": [],
+    "balance_after": 991963,
+    "facts": {
+     "txn.hour": 22,
+     "counterparty.is_new": false
+    }
+   },
+   "note": "not_in [] is true"
+  },
+  {
+   "event": {
+    "session_id": "E1",
+    "seq": 11,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:11:00+06:00",
+    "received_at": "2026-12-10T22:11:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "ELDERLY",
+     "age_band": "60+",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 1009,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    },
+    "memo": "x"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 990954,
+    "facts": {
+     "txn.hour": 22,
+     "counterparty.is_new": false
+    }
+   },
+   "note": "disabled rule skipped; its fact f.out_count_10m not echoed"
+  },
+  {
+   "event": {
+    "session_id": "E1",
+    "seq": 12,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:12:00+06:00",
+    "received_at": "2026-12-10T22:12:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "ELDERLY",
+     "age_band": "60+",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 1010,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    },
+    "memo": "x"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "HOLD",
+    "reason_codes": [
+     "ACCOUNT_TAKEOVER"
+    ],
+    "matched_rules": [
+     "R-10"
+    ],
+    "actions": [],
+    "balance_after": 989944,
+    "facts": {
+     "txn.hour": 22,
+     "counterparty.is_new": false
+    }
+   },
+   "note": "stop prevents later DECLINE+freeze"
+  },
+  {
+   "event": {
+    "session_id": "E1",
+    "seq": 13,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:13:00+06:00",
+    "received_at": "2026-12-10T22:13:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "ELDERLY",
+     "age_band": "60+",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 1012,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    },
+    "memo": "x"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 988932,
+    "facts": {
+     "txn.hour": 22,
+     "counterparty.is_new": false
+    }
+   },
+   "note": "contains_any on a number is false"
+  },
+  {
+   "event": {
+    "session_id": "E1",
+    "seq": 14,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:14:00+06:00",
+    "received_at": "2026-12-10T22:14:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "ELDERLY",
+     "age_band": "60+",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 1013,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    },
+    "memo": ""
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "HOLD",
+    "reason_codes": [
+     "CARD_TESTING"
+    ],
+    "matched_rules": [
+     "R-13"
+    ],
+    "actions": [],
+    "balance_after": 987919,
+    "facts": {
+     "txn.hour": 22,
+     "counterparty.is_new": false
+    }
+   },
+   "note": "empty-string element matches a present string, even empty"
+  },
+  {
+   "event": {
+    "session_id": "E1",
+    "seq": 15,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:15:00+06:00",
+    "received_at": "2026-12-10T22:15:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "ELDERLY",
+     "age_band": "60+",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 1014,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    },
+    "memo": "x"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "HOLD",
+    "reason_codes": [
+     "DORMANT_REACTIVATION"
+    ],
+    "matched_rules": [
+     "R-14"
+    ],
+    "actions": [],
+    "balance_after": 986905,
+    "facts": {
+     "txn.hour": 22,
+     "counterparty.is_new": false
+    }
+   },
+   "note": "gt/lte/neq/lt"
+  },
+  {
+   "event": {
+    "session_id": "E1",
+    "seq": 16,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:16:00+06:00",
+    "received_at": "2026-12-10T22:16:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "ELDERLY",
+     "age_band": "60+",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 1015,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    },
+    "memo": null
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "HOLD",
+    "reason_codes": [
+     "MULE_ACTIVITY"
+    ],
+    "matched_rules": [
+     "R-15"
+    ],
+    "actions": [],
+    "balance_after": 985890,
+    "facts": {
+     "txn.hour": 22,
+     "counterparty.is_new": false
+    }
+   },
+   "note": "is_missing on null"
+  },
+  {
+   "event": {
+    "session_id": "E1",
+    "seq": 17,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:17:00+06:00",
+    "received_at": "2026-12-10T22:17:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "ELDERLY",
+     "age_band": "60+",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 1016,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    },
+    "memo": "x"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "HOLD",
+    "reason_codes": [
+     "SOCIAL_ENGINEERING_SCAM"
+    ],
+    "matched_rules": [
+     "R-16"
+    ],
+    "actions": [],
+    "balance_after": 984874,
+    "facts": {
+     "txn.hour": 22,
+     "counterparty.is_new": false
+    }
+   },
+   "note": "enum eq + in [60+]"
+  },
+  {
+   "event": {
+    "session_id": "E1",
+    "seq": 18,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:18:00+06:00",
+    "received_at": "2026-12-10T22:18:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "ELDERLY",
+     "age_band": "60+",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 1017,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    },
+    "memo": "x"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 983857,
+    "facts": {
+     "txn.hour": 22,
+     "counterparty.is_new": false
+    }
+   },
+   "note": "string eq is case-sensitive"
+  },
+  {
+   "event": {
+    "session_id": "E1",
+    "seq": 19,
+    "type": "TRANSFER",
+    "ts": "2026-12-10T22:19:00+06:00",
+    "received_at": "2026-12-10T22:19:00+06:00",
+    "customer": {
+     "id": "C-1",
+     "segment": "ELDERLY",
+     "age_band": "60+",
+     "account_age_days": 1000,
+     "last_active_days": 1,
+     "avg_monthly_out": 30000,
+     "home_geo": "Rajshahi"
+    },
+    "account_id": "A-1",
+    "amount": 1018,
+    "rail": "NPSB",
+    "device_id": "D-1",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-1",
+     "bank": "Eastern Bank",
+     "name": "Rakib Traders",
+     "first_seen": "2026-11-01"
+    },
+    "memo": "x"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "HOLD",
+    "reason_codes": [
+     "ACCOUNT_TAKEOVER"
+    ],
+    "matched_rules": [
+     "R-18"
+    ],
+    "actions": [],
+    "balance_after": 982839,
+    "facts": {
+     "txn.hour": 22,
+     "counterparty.is_new": false
+    }
+   },
+   "note": "in: element of other type never equals; number element does"
+  },
+  {
+   "event": {
+    "session_id": "E1",
+    "seq": 20,
+    "type": "SESSION_END",
+    "ts": "2026-12-10T22:30:00+06:00",
+    "received_at": "2026-12-10T22:30:00+06:00"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  }
+ ]
+}
