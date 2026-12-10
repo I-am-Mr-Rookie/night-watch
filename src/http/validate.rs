@@ -141,6 +141,55 @@ pub fn event(o: &Obj) -> R {
     }
 }
 
+fn keep_fields(v: &mut Value, keys: &[&str]) {
+    if let Some(o) = v.as_object_mut() { o.retain(|k, _| keys.contains(&k.as_str())); }
+}
+
+/// PS §7.2: ignore extensions before evaluating the event or comparing duplicate payloads.
+pub fn strip_extensions(o: &mut Obj) {
+    let t = o["type"].as_str().unwrap();
+    let common: &[&str] = if MONEY.contains(&t) { &["customer", "account_id", "amount"] } else { &[] };
+    let fields: &[&str] = match t {
+        "ANALYST_VERDICT" => &["ref_seq", "verdict"],
+        "BENEFICIARY_ADD" => &["customer", "beneficiary"],
+        "BILL_PAY" => &["biller_category"],
+        "CARD_TXN" => &["card_id", "merchant", "entry_mode"],
+        "DEVICE_CHANGE" => &["customer", "old_device_id", "new_device_id"],
+        "LOGIN" => &["customer", "device_id", "geo", "success"],
+        "MFS_CASHOUT" => &["agent_id", "geo", "memo"],
+        "PASSWORD_RESET" => &["customer", "device_id", "method"],
+        "REMITTANCE_IN" => &["source_country"],
+        "RULES_UPDATE" => &["rules"],
+        "SALARY_CREDIT" => &["source"],
+        "SESSION_START" => &["config"],
+        "SIM_SWAP" => &["customer"],
+        "TRANSFER" => &["rail", "device_id", "geo", "counterparty", "memo"],
+        _ => &[], // SESSION_END
+    };
+    o.retain(|k, _| {
+        let k = k.as_str();
+        ["session_id", "seq", "type", "ts", "received_at"].contains(&k) || common.contains(&k) || fields.contains(&k)
+    });
+    for (field, keys) in [
+        ("customer", &["id", "segment", "age_band", "account_age_days", "last_active_days", "avg_monthly_out", "home_geo"][..]),
+        ("beneficiary", &["account_id", "bank", "name"][..]),
+        ("counterparty", &["account_id", "bank", "name", "first_seen"][..]),
+        ("merchant", &["id", "category", "country"][..]),
+    ] {
+        if let Some(v) = o.get_mut(field) { keep_fields(v, keys); }
+    }
+    let ruleset = if let Some(c) = o.get_mut("config") {
+        keep_fields(c, &["night_start", "night_end", "hold_capacity_per_hour", "gap_timeout_ms", "accounts", "rules"]);
+        for a in c["accounts"].as_array_mut().unwrap() { keep_fields(a, &["account_id", "customer_id", "balance"]); }
+        Some(&mut c["rules"])
+    } else { o.get_mut("rules") };
+    if let Some(r) = ruleset {
+        keep_fields(r, &["version", "default", "rules"]);
+        keep_fields(&mut r["default"], &["decision", "reason"]);
+        for rule in r["rules"].as_array_mut().unwrap() { keep_fields(rule, &["id", "priority", "enabled", "text"]); }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

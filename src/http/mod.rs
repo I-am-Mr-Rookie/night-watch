@@ -85,13 +85,14 @@ fn key_of(ev: &Value) -> Value {
 }
 
 async fn decide(State(app): State<Arc<App>>, body: Bytes) -> Response {
-    let ev: Value = match serde_json::from_slice(&body) {
+    let mut ev: Value = match serde_json::from_slice(&body) {
         Ok(v @ Value::Object(_)) => v,
         _ => return respond(err(StatusCode::BAD_REQUEST, "MALFORMED_JSON")),
     };
     if let Err(code) = validate::event(ev.as_object().unwrap()) {
         return respond(err(StatusCode::BAD_REQUEST, code));
     }
+    validate::strip_extensions(ev.as_object_mut().unwrap());
     let sid = ev["session_id"].as_str().unwrap();
     let seq = ev["seq"].as_u64().unwrap();
     let found = app.sessions.lock().unwrap().get_mut(sid).map(SessionEntry::touch);
