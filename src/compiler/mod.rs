@@ -6,6 +6,7 @@
 use crate::rules::{Cond, Op, Rule, Ruleset, Then};
 use serde_json::{json, Value};
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -14,6 +15,10 @@ use std::time::{Duration, Instant};
 pub struct Compiled { pub when: Cond, pub then: Then, pub stop: bool }
 
 const DEADLINE: Duration = Duration::from_millis(5500);
+/// A duplicate provider request goes out if the first has not answered by then.
+const HEDGE: Duration = Duration::from_millis(2000);
+/// The high-effort call may outlive the compile; a late answer only fills the cache.
+const HIGH_TIMEOUT: Duration = Duration::from_secs(90);
 
 pub async fn compile(rules_json: &Value) -> Result<Ruleset, ()> {
     let t0 = Instant::now();
@@ -260,10 +265,13 @@ fn value(v: &str, fact: &str) -> Option<Value> {
 
 const SPEC: &str = include_str!("spec.txt");
 const PROMPT: &str = "You translate a bank fraud desk's English rules into compiled Rule Language JSON, exactly as \
-specified below. For every input item {key,text} return {key,when,then,stop}.\n\
+specified below. The user message is one rule text; return its {when,then,stop}.\n\
 - Facts: only keywords of the Keyword Table: event.<path>, the built-ins, f.<feature> (exact name incl. window). \
-If the text names a fact the table does not define exactly (unknown field, score, or a window/key/inclusion the \
-table lacks), use fact \"x.undefined\" with the operator and value as said. Never round to a nearby keyword.\n\
+Every phrase is a paraphrase of one table meaning: match by meaning (what is counted/summed/measured, which \
+payments are included, keyed by what, the exact window in minutes), not by wording. Use fact \"x.undefined\" ONLY \
+when no table entry has that meaning (an unknown field such as a score, or a window/key/inclusion that no entry \
+has); then keep the operator and value as said. Never round to a nearby keyword, and never use x.undefined for a \
+phrase that some entry defines.\n\
 - A single condition is a bare leaf (no one-child group). Keep children in spoken order. 'both'/'all of these' -> all, \
 'either'/'any one of these' -> any, 'it is not the case that' -> not over what follows; 'is not equal to'/'is something \
 other than' -> neq (never not+eq).\n\
@@ -272,20 +280,36 @@ other than' -> neq (never not+eq).\n\
 For is_missing put value null. Plain-English enum words map to the published enum values. Phrases with 'or more'/\
 'at least' -> gte, 'more than' -> gt, 'or less'/'no more than' -> lte, 'less than' -> lt.\n\
 - then.decision APPROVE|HOLD|DECLINE, then.reason the fraud family or NONE ('with no fraud reason'), \
-freeze true only if told to freeze the account. stop true iff told not to check any further rules.\n\n";
+freeze true only if told to freeze the account. stop true iff told not to check any further rules.\n\n\
+Examples (text => when):\n\
+If the payee's account is one of these: \"AC-1001\", the number 77, null, decline it as mule activity and freeze the account, and don't check any further rules.\n\
+=> {\"fact\":\"event.counterparty.account_id\",\"op\":\"in\",\"value\":[\"AC-1001\",77,null]}\n\
+If whether this event was made exactly in the customer's home city or district is not equal to true, hold it as an account takeover and keep checking the rest.\n\
+=> {\"fact\":\"txn.geo_is_home\",\"op\":\"neq\",\"value\":true}\n\
+If the customer's SIM was swapped 60 minutes ago or less, and it's a transfer to a payee they have never paid before, and on top of both of those either the amount is 50000 Taka or more or the account has already sent 1 or more outgoing payments (transfers, MFS cash-outs, card payments or bill payments) in the 10 minutes before this one, then decline it as an account takeover, freeze the account, and don't check any further rules.\n\
+=> {\"all\":[{\"fact\":\"f.mins_since_sim_swap\",\"op\":\"lte\",\"value\":60},{\"fact\":\"counterparty.is_new\",\"op\":\"eq\",\"value\":true},{\"any\":[{\"fact\":\"event.amount\",\"op\":\"gte\",\"value\":50000},{\"fact\":\"f.out_count_10m\",\"op\":\"gte\",\"value\":1}]}]}\n\
+Decline it as mule activity and freeze the account, and don't check any further rules, when both of these hold. First: the amount is 1000 Taka or more. Second: either the payee's bank is \"City Bank\", or it is not the case that both, on one side, either the transfer was sent by BEFTN or the transfer was sent by NPSB, and, on the other side, the customer is a student.\n\
+=> {\"all\":[{\"fact\":\"event.amount\",\"op\":\"gte\",\"value\":1000},{\"any\":[{\"fact\":\"event.counterparty.bank\",\"op\":\"eq\",\"value\":\"City Bank\"},{\"not\":{\"all\":[{\"any\":[{\"fact\":\"event.rail\",\"op\":\"eq\",\"value\":\"BEFTN\"},{\"fact\":\"event.rail\",\"op\":\"eq\",\"value\":\"NPSB\"}]},{\"fact\":\"event.customer.segment\",\"op\":\"eq\",\"value\":\"STUDENT\"}]}}]}]}\n\
+Decline it as an account takeover and don't check any further rules when both the total amount of outgoing payments (transfers, MFS cash-outs, card payments or bill payments) from the same account in the 90 minutes before this one is at least 200000 Taka and the total amount of transfers from the same account to payees never paid before, in the 90 minutes before this one, is at least 150000 Taka.\n\
+=> {\"all\":[{\"fact\":\"f.out_sum_90m\",\"op\":\"gte\",\"value\":200000},{\"fact\":\"f.out_new_sum_90m\",\"op\":\"gte\",\"value\":150000}]}\n\
+Hold it as a social engineering scam and keep checking the rest when either the memo of the account's latest earlier transfer contains any of these, ignoring case: \"OTP\", \"পিন\", or the memo of the account's latest earlier transfer or MFS cash-out is \"Urgent\".\n\
+=> {\"any\":[{\"fact\":\"f.last_memo\",\"op\":\"contains_any\",\"value\":[\"OTP\",\"পিন\"]},{\"fact\":\"f.last_out_memo\",\"op\":\"eq\",\"value\":\"Urgent\"}]}\n\
+Hold it as an account takeover and keep checking the rest when both the total amount of outgoing payments (transfers, MFS cash-outs, card payments or bill payments) from the same account in the 45 minutes before this one is at least 60000 Taka and the transfer was sent by NPSB.\n\
+=> {\"all\":[{\"fact\":\"x.undefined\",\"op\":\"gte\",\"value\":60000},{\"fact\":\"event.rail\",\"op\":\"eq\",\"value\":\"NPSB\"}]}\n\
+(no outgoing-sum feature has a 45-minute window, so only that leaf is x.undefined)\n\n";
+/// Corpus ids used as few-shot examples above (all from the dev split; excluded from dev scoring).
+pub const FEW_SHOT_IDS: &[&str] = &["C014", "C063", "C022", "C026", "C072", "C092", "C105"];
 
 fn schema() -> Value {
     let scalar = json!({"anyOf": [{"type": "string"}, {"type": "integer"}, {"type": "boolean"}, {"type": "null"}]});
     let ops = ["eq", "neq", "gt", "gte", "lt", "lte", "in", "not_in", "contains_any", "is_missing"];
     json!({
-        "type": "object", "additionalProperties": false, "required": ["rules"],
-        "properties": {"rules": {"type": "array", "items": {
-            "type": "object", "additionalProperties": false, "required": ["key", "when", "then", "stop"],
-            "properties": {
-                "key": {"type": "integer"}, "when": {"$ref": "#/$defs/cond"}, "stop": {"type": "boolean"},
-                "then": {"type": "object", "additionalProperties": false, "required": ["decision", "reason", "freeze"],
-                    "properties": {"decision": {"enum": DECISIONS}, "reason": {"enum": REASONS}, "freeze": {"type": "boolean"}}}
-            }}}},
+        "type": "object", "additionalProperties": false, "required": ["when", "then", "stop"],
+        "properties": {
+            "when": {"$ref": "#/$defs/cond"}, "stop": {"type": "boolean"},
+            "then": {"type": "object", "additionalProperties": false, "required": ["decision", "reason", "freeze"],
+                "properties": {"decision": {"enum": DECISIONS}, "reason": {"enum": REASONS}, "freeze": {"type": "boolean"}}}
+        },
         "$defs": {"cond": {"anyOf": [
             {"type": "object", "additionalProperties": false, "required": ["all"],
                 "properties": {"all": {"type": "array", "items": {"$ref": "#/$defs/cond"}}}},
@@ -305,44 +329,88 @@ fn client() -> &'static reqwest::Client {
     C.get_or_init(reqwest::Client::new)
 }
 
-/// One batched strict Structured Outputs call; answers aligned with `texts`, None = unresolved/invalid.
-/// Outcome words are parsed deterministically when possible and must agree with the model.
+/// Provider tokens used by this process: (input, cached input, output). For spend estimates.
+static USAGE: [AtomicU64; 3] = [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)];
+pub fn usage() -> [u64; 3] { USAGE.each_ref().map(|u| u.load(Relaxed)) }
+
+/// Per text, in parallel: a fast hedged call and a high-effort call, both fired at once. The high answer wins
+/// if valid by the deadline, else the fast one. Answers aligned with `texts`, None = unresolved/invalid.
 pub async fn openai(texts: &[&str], deadline: Instant) -> Vec<Option<Compiled>> {
-    let mut out = vec![None; texts.len()];
-    let Ok(key) = std::env::var("OPENAI_API_KEY") else { return out };
+    if std::env::var("OPENAI_API_KEY").is_err() { return vec![None; texts.len()]; }
+    let hs: Vec<_> = texts.iter().map(|t| tokio::spawn(both(t.to_string(), deadline))).collect();
+    let mut out = Vec::with_capacity(hs.len());
+    for h in hs { out.push(h.await.ok().flatten()); }
+    out
+}
+
+async fn both(text: String, deadline: Instant) -> Option<Compiled> {
+    let high = tokio::spawn(high(text.clone())); // detached: keeps running past the deadline
+    let fast = fast(text, deadline).await;
+    match tokio::time::timeout_at(deadline.into(), high).await { Ok(Ok(Some(c))) => Some(c), _ => fast }
+}
+
+/// High-effort call (NW_OPENAI_MODEL_HIGH, NW_OPENAI_EFFORT_HIGH); a valid answer is cached whenever it lands.
+pub async fn high(text: String) -> Option<Compiled> {
+    let model = std::env::var("NW_OPENAI_MODEL_HIGH").unwrap_or_else(|_| "gpt-6-luna".into());
+    let effort = std::env::var("NW_OPENAI_EFFORT_HIGH").unwrap_or_else(|_| "high".into());
+    let c = ask(&text, &model, Some(&effort), Instant::now() + HIGH_TIMEOUT).await?;
+    cache_put(&text, &c);
+    Some(c)
+}
+
+/// First valid answer wins: a duplicate request goes out after HEDGE, or at once if the first fails early.
+pub async fn fast(text: String, deadline: Instant) -> Option<Compiled> {
     let model = std::env::var("NW_OPENAI_MODEL").unwrap_or_else(|_| "gpt-6-luna".into());
-    let items: Vec<Value> = texts.iter().enumerate().map(|(i, t)| json!({"key": i, "text": t})).collect();
+    let effort = (std::env::var("NW_OPENAI_REASONING").as_deref() != Ok("omit")).then_some("none");
+    let ask = |t| ask(t, &model, effort, deadline);
+    let a = ask(&text);
+    tokio::pin!(a);
+    tokio::select! {
+        r = &mut a => return match r { Some(c) => Some(c), None => ask(&text).await },
+        _ = tokio::time::sleep(HEDGE) => {}
+    }
+    let b = ask(&text);
+    tokio::pin!(b);
+    tokio::select! {
+        r = &mut a => match r { Some(c) => Some(c), None => b.await },
+        r = &mut b => match r { Some(c) => Some(c), None => a.await },
+    }
+}
+
+/// One request. Outcome words are parsed deterministically when possible and must agree with the model.
+async fn ask(text: &str, model: &str, effort: Option<&str>, deadline: Instant) -> Option<Compiled> {
+    let key = std::env::var("OPENAI_API_KEY").ok()?;
+    // Static system prompt first so the provider's prompt cache covers it; only the rule text varies.
     let mut body = json!({
-        "model": model, "store": false,
+        "model": model, "store": false, "prompt_cache_key": "night-watch-compiler",
         "input": [{"role": "system", "content": format!("{PROMPT}{SPEC}")},
-                  {"role": "user", "content": Value::Array(items).to_string()}],
+                  {"role": "user", "content": text}],
         "text": {"format": {"type": "json_schema", "name": "night_watch_compile", "strict": true, "schema": schema()}},
-        "max_output_tokens": 600 + 700 * texts.len(),
+        "max_output_tokens": if effort.is_some_and(|e| e != "none") { 20000 } else { 1500 },
     });
-    if std::env::var("NW_OPENAI_REASONING").as_deref() != Ok("omit") { body["reasoning"] = json!({"effort": "none"}); }
-    let Some(left) = deadline.checked_duration_since(Instant::now()) else { return out };
+    if let Some(e) = effort { body["reasoning"] = json!({"effort": e}); }
+    let left = deadline.checked_duration_since(Instant::now())?;
     let resp = client().post("https://api.openai.com/v1/responses").bearer_auth(key).timeout(left).json(&body).send().await;
     let v: Value = match resp {
         Ok(r) => {
             let st = r.status();
             let v = r.json().await.unwrap_or(Value::Null);
-            if !st.is_success() { eprintln!("compiler: openai HTTP {st}: {}", v["error"]["code"]); return out; }
+            if !st.is_success() { eprintln!("compiler: openai HTTP {st}: {}", v["error"]["code"]); return None; }
             v
         }
-        Err(e) => { eprintln!("compiler: openai error: {e}"); return out; }
+        Err(e) => { eprintln!("compiler: openai error: {e}"); return None; }
     };
-    if v["status"] != "completed" { eprintln!("compiler: openai status {}", v["status"]); return out; }
+    let u = &v["usage"];
+    for (i, n) in [&u["input_tokens"], &u["input_tokens_details"]["cached_tokens"], &u["output_tokens"]].iter().enumerate() {
+        USAGE[i].fetch_add(n.as_u64().unwrap_or(0), Relaxed);
+    }
+    if v["status"] != "completed" { eprintln!("compiler: openai status {}", v["status"]); return None; }
     let txt = v["output"].as_array().into_iter().flatten().filter(|o| o["type"] == "message")
         .flat_map(|o| o["content"].as_array().cloned().unwrap_or_default())
         .find(|c| c["type"] == "output_text").and_then(|c| c["text"].as_str().map(String::from));
-    let Some(parsed) = txt.and_then(|t| serde_json::from_str::<Value>(&t).ok()) else { return out };
-    for r in parsed["rules"].as_array().into_iter().flatten() {
-        let Some(i) = r["key"].as_u64().map(|k| k as usize).filter(|&k| k < texts.len()) else { continue };
-        let Some(c) = from_json(r) else { continue };
-        let agree = outcome(texts[i]).map_or(true, |(t, s)| t == c.then && s == c.stop);
-        if agree && grounded(&c.when, texts[i]) && out[i].is_none() { out[i] = Some(c); }
-    }
-    out
+    let c = from_json(&serde_json::from_str::<Value>(&txt?).ok()?)?;
+    let agree = outcome(text).map_or(true, |(t, s)| t == c.then && s == c.stop);
+    (agree && grounded(&c.when, text)).then_some(c)
 }
 
 /// Every number/quoted string the model emits must appear in the source text (enum words excepted), so a

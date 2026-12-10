@@ -77,25 +77,59 @@ async fn embedded_fixtures_compile_night0_without_provider() {
     for r in sets { assert!(compiler::compile(r).await.is_ok(), "fixture compile failed"); }
 }
 
-/// Live provider accuracy + latency. Skips without a key.
-#[tokio::test(flavor = "multi_thread")]
-async fn openai_tier_held_out() {
-    if std::env::var("OPENAI_API_KEY").is_err() { println!("skip: no OPENAI_API_KEY"); return; }
-    let cases: Vec<_> = corpus().into_iter().filter(|c| c.3).collect();
-    let (mut exact, mut abstain, mut wrong, mut det_exact) = (0, 0, vec![], 0);
-    for chunk in cases.chunks(5) {
-        let pend: Vec<&(String, String, compiler::Compiled, bool)> = chunk.iter().collect();
-        let texts: Vec<&str> = pend.iter().map(|c| c.1.as_str()).collect();
-        let det: Vec<_> = texts.iter().map(|t| compiler::deterministic(t)).collect();
-        let ask: Vec<&str> = texts.iter().zip(&det).filter(|(_, d)| d.is_none()).map(|(t, _)| *t).collect();
-        let t0 = Instant::now();
-        let mut ans = compiler::openai(&ask, t0 + Duration::from_millis(5500)).await.into_iter();
-        println!("batch of {} via openai: {:?}", ask.len(), t0.elapsed());
-        for (c, d) in pend.iter().zip(det) {
-            let got = match d { Some(d) => { det_exact += (d == c.2) as usize; Some(d) } None => ans.next().flatten() };
-            match got { None => abstain += 1, Some(g) if g == c.2 => exact += 1, Some(g) => wrong.push(format!("{}: {g:?}", c.0)) }
-        }
+/// Live provider accuracy + latency on one split, 5 rules in parallel at a time (a ruleset's worth).
+/// Costs money: runs only with NW_EVAL=held|dev and a key. Dev excludes the prompt's few-shot ids.
+async fn eval(held: bool) {
+    let want = if held { "held" } else { "dev" };
+    if std::env::var("NW_EVAL").as_deref() != Ok(want) || std::env::var("OPENAI_API_KEY").is_err() {
+        println!("skip: set NW_EVAL={want} and OPENAI_API_KEY"); return;
     }
-    println!("held-out det+openai: {exact}/{} exact ({det_exact} by det), {abstain} unresolved, {} wrong-but-valid: {wrong:#?}",
+    let cases: Vec<_> = corpus().into_iter().filter(|c| c.3 == held && !compiler::FEW_SHOT_IDS.contains(&c.0.as_str())).collect();
+    let (mut exact, mut abstain, mut wrong, mut det_exact, mut lat) = (0, 0, vec![], 0, vec![]);
+    // Per path: [fast, high (any time), high in time]; exact / wrong-but-valid / unresolved.
+    let (mut px, mut pw, mut pu, mut hlat) = ([0; 3], [0; 3], [0; 3], vec![]);
+    for chunk in cases.chunks(5) {
+        let t0 = Instant::now();
+        let hs: Vec<_> = chunk.iter().map(|c| { let (t, e) = (c.1.clone(), c.2.clone()); tokio::spawn(async move {
+            if let Some(d) = compiler::deterministic(&t) { return (Some(d), true, Duration::ZERO, e, None); }
+            let s = Instant::now();
+            let dl = s + Duration::from_millis(5500);
+            let t2 = t.clone();
+            let h = tokio::spawn(async move { let s = Instant::now(); let r = compiler::high(t2).await; (r, s.elapsed()) });
+            let f = compiler::fast(t, dl).await;
+            let fl = s.elapsed();
+            let (hr, hl) = h.await.unwrap();
+            let g = if hl <= Duration::from_millis(5500) && hr.is_some() { hr.clone() } else { f.clone() };
+            (g, false, fl.max(hl.min(Duration::from_millis(5500))), e, Some((f, hr, hl)))
+        })}).collect();
+        for (c, h) in chunk.iter().zip(hs) {
+            let (got, det, el, e, paths) = h.await.unwrap();
+            if !det { lat.push(el); }
+            if let Some((f, hr, hl)) = paths {
+                hlat.push(hl);
+                let intime = if hl <= Duration::from_millis(5500) { hr.clone() } else { None };
+                for (k, r) in [f, hr, intime].into_iter().enumerate() {
+                    match r { None => pu[k] += 1, Some(g) if g == e => px[k] += 1, Some(_) => pw[k] += 1 }
+                }
+            }
+            match got { None => abstain += 1, Some(g) if g == e => { exact += 1; det_exact += det as usize }
+                        Some(g) => wrong.push(format!("{}: {}", c.0, serde_json::to_string(&g.when).unwrap())) }
+        }
+        println!("ruleset of {} compiled in {:?}", chunk.len(), t0.elapsed());
+    }
+    lat.sort();
+    hlat.sort();
+    let pct = |p: usize| lat.get((lat.len() * p / 100).min(lat.len().saturating_sub(1))).copied().unwrap_or_default();
+    let hp = |p: usize| hlat.get((hlat.len() * p / 100).min(hlat.len().saturating_sub(1))).copied().unwrap_or_default();
+    let [i, ci, o] = compiler::usage();
+    println!("{want} det+openai: {exact}/{} exact ({det_exact} by det), {abstain} unresolved, {} wrong-but-valid: {wrong:#?}",
         cases.len(), wrong.len());
+    println!("provider rules {} | exact/wrong/unresolved fast {}/{}/{} high-any {}/{}/{} high-in-time {}/{}/{}",
+        hlat.len(), px[0], pw[0], pu[0], px[1], pw[1], pu[1], px[2], pw[2], pu[2]);
+    println!("combined per-rule latency p50 {:?} p95 {:?} max {:?} | high p50 {:?} p95 {:?} max {:?} | tokens in {i} (cached {ci}) out {o}",
+        pct(50), pct(95), pct(100), hp(50), hp(95), hp(100));
 }
+#[tokio::test(flavor = "multi_thread")]
+async fn openai_tier_held_out() { eval(true).await }
+#[tokio::test(flavor = "multi_thread")]
+async fn openai_tier_dev() { eval(false).await }
