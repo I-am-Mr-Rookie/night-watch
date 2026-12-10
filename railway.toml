@@ -1,0 +1,10 @@
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+healthcheckPath = "/health"
+healthcheckTimeout = 90
+numReplicas = 1
+sleepApplication = false
+restartPolicyType = "ALWAYS"
