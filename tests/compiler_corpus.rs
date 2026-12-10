@@ -25,6 +25,8 @@ fn validator_accepts_corpus_and_rejects_junk() {
     assert_eq!(include_str!("../src/compiler/compiled.json").trim(), include_str!("fixtures/compiled.json").trim(),
         "src/compiler/compiled.json must mirror tests/fixtures/compiled.json");
     assert!(corpus().len() >= 100);
+    let ungrounded: Vec<_> = corpus().into_iter().filter(|c| !compiler::grounded(&c.2.when, &c.1)).map(|c| c.0).collect();
+    assert!(ungrounded.is_empty(), "grounding check rejects correct ASTs: {ungrounded:?}");
     let bad = [
         json!({"when": {"fact": "event.nope", "op": "eq", "value": 1}, "then": {"decision": "HOLD", "reason": "NONE", "freeze": false}, "stop": false}),
         json!({"when": {"fact": "event.amount", "op": "gt", "value": "5"}, "then": {"decision": "HOLD", "reason": "NONE", "freeze": false}, "stop": false}),

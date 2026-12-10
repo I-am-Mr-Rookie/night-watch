@@ -340,7 +340,28 @@ pub async fn openai(texts: &[&str], deadline: Instant) -> Vec<Option<Compiled>> 
         let Some(i) = r["key"].as_u64().map(|k| k as usize).filter(|&k| k < texts.len()) else { continue };
         let Some(c) = from_json(r) else { continue };
         let agree = outcome(texts[i]).map_or(true, |(t, s)| t == c.then && s == c.stop);
-        if agree && out[i].is_none() { out[i] = Some(c); }
+        if agree && grounded(&c.when, texts[i]) && out[i].is_none() { out[i] = Some(c); }
     }
     out
+}
+
+/// Every number/quoted string the model emits must appear in the source text (enum words excepted), so a
+/// type-valid but invented value is rejected rather than silently compiled.
+pub fn grounded(c: &Cond, text: &str) -> bool {
+    fn val(v: &Value, t: &str) -> bool {
+        match v {
+            Value::Number(n) => t.contains(&n.to_string()),
+            Value::String(s) => t.contains(&format!("\"{s}\""))
+                || !s.is_empty() && s.bytes().all(|b| b.is_ascii_uppercase() || b == b'_')
+                || ["18-25", "26-35", "36-45", "46-59", "60+"].contains(&s.as_str()),
+            Value::Array(a) => a.iter().all(|x| val(x, t)),
+            _ => true,
+        }
+    }
+    match c {
+        Cond::All { all: v } | Cond::Any { any: v } => v.iter().all(|c| grounded(c, text)),
+        Cond::Not { not } => grounded(not, text),
+        Cond::Leaf { op: Op::IsMissing, .. } => true,
+        Cond::Leaf { value, .. } => val(value, text),
+    }
 }
