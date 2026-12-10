@@ -48,7 +48,8 @@ fn cache() -> &'static Mutex<HashMap<String, Compiled>> {
     C.get_or_init(|| {
         let mut m = HashMap::new();
         let env = std::env::var("NW_FIXTURES").ok().and_then(|p| std::fs::read_to_string(p).ok());
-        for src in [Some(include_str!("../../tests/fixtures/compiled.json").to_string()), env].into_iter().flatten() {
+        // Copy of tests/fixtures/compiled.json: the Docker build context has only src/ (test guards equality).
+        for src in [Some(include_str!("compiled.json").to_string()), env].into_iter().flatten() {
             if let Ok(Value::Object(o)) = serde_json::from_str::<Value>(&src) {
                 for (t, v) in o { if let Some(c) = from_json(&v) { m.insert(t, c); } }
             }

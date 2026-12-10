@@ -22,6 +22,8 @@ fn corpus() -> Vec<(String, String, compiler::Compiled, bool)> {
 
 #[test]
 fn validator_accepts_corpus_and_rejects_junk() {
+    assert_eq!(include_str!("../src/compiler/compiled.json").trim(), include_str!("fixtures/compiled.json").trim(),
+        "src/compiler/compiled.json must mirror tests/fixtures/compiled.json");
     assert!(corpus().len() >= 100);
     let bad = [
         json!({"when": {"fact": "event.nope", "op": "eq", "value": 1}, "then": {"decision": "HOLD", "reason": "NONE", "freeze": false}, "stop": false}),
