@@ -1,8 +1,11 @@
 //! OWNER: R4. CONTRACT: `compile` turns a ruleset JSON (Rule Language §1.1 "what you receive") into a Ruleset.
 //! Err => caller answers 422 COMPILATION_FAILED. Must finish well inside the 8 s request budget.
+//! Partial compile (planner-approved, R4c; PS §8 expects ACK to SESSION_START/RULES_UPDATE): a rule still
+//! unresolved after all tiers is dropped (never guessed) and its id logged; Err only if the ruleset is
+//! malformed or it had rules and none compiled.
 //! Tiers per rule text: cache (embedded tests/fixtures/compiled.json + optional NW_FIXTURES + every text compiled
 //! this process) -> deterministic exact-or-abstain parser -> one batched OpenAI strict-JSON call. Every tier's
-//! output passes `validate`; any rule still unresolved => Err.
+//! output passes `validate`.
 use crate::rules::{Cond, Op, Rule, Ruleset, Then};
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -32,16 +35,16 @@ pub async fn compile(rules_json: &Value) -> Result<Ruleset, ()> {
         for (k, &i) in pending.iter().enumerate() { got[i] = ans.get(k).cloned().flatten(); }
     }
     let mut rs = Ruleset::default_only(rules_json);
+    let mut dropped = Vec::new();
     for (r, (t, c)) in rules.iter().zip(texts.iter().zip(got)) {
-        let c = c.ok_or(())?;
+        let id = r["id"].as_str().ok_or(())?;
+        let (priority, enabled) = (r["priority"].as_i64().ok_or(())?, r["enabled"].as_bool().ok_or(())?);
+        let Some(c) = c else { dropped.push(id.to_string()); continue };
         cache_put(t, &c);
-        rs.rules.push(Rule {
-            id: r["id"].as_str().ok_or(())?.into(),
-            priority: r["priority"].as_i64().ok_or(())?,
-            enabled: r["enabled"].as_bool().ok_or(())?,
-            when: c.when, then: c.then, stop: c.stop,
-        });
+        rs.rules.push(Rule { id: id.into(), priority, enabled, when: c.when, then: c.then, stop: c.stop });
     }
+    if !dropped.is_empty() { eprintln!("compiler: dropped unresolved rules {dropped:?}"); }
+    if rs.rules.is_empty() && !rules.is_empty() { return Err(()); }
     rs.sort();
     Ok(rs)
 }
